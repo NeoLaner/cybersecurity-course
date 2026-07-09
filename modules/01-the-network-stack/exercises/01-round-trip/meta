@@ -1,0 +1,6 @@
+title: A packet's round trip
+mode: craft
+runin: attacker
+expect: 64
+timeout: 10
+hint: ping -c1 "$SERVER_IP"; the reply line has a ttl=NN field — print FLAG: <NN>.

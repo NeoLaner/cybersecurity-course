@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Grade your work.
+#
+#   bin/check <m> <e>   grade exercise e of module m (resets the lab first)
+#   bin/check <m>       list the exercises in module m
+#
+# Needs root (namespaces + sniffing); re-execs under sudo automatically.
+source "$(dirname "$(readlink -f "$0")")/_common.sh"
+ensure_root "$@"
+
+module="${1:-}"
+exercise="${2:-}"
+[ -z "$module" ] && { echo "usage: bin/check <module> [exercise]" >&2; exit 2; }
+
+# List mode: bin/check <m>
+if [ -z "$exercise" ]; then
+  mdir=$(ls -d "$ROOT/modules/$(printf '%02d' "$module")"-* 2>/dev/null | head -1)
+  [ -z "$mdir" ] && die "no module #$module"
+  info "$(basename "$mdir")"
+  for ex in "$mdir"/exercises/*/; do
+    n=$(basename "$ex" | cut -d- -f1)
+    title=$(grep -E '^title:' "$ex/meta" 2>/dev/null | cut -d: -f2- | sed 's/^ *//')
+    printf '  %s  %s\n' "$n" "${title:-$(basename "$ex")}"
+  done
+  echo
+  dim "grade one with:  bin/check $module <exercise>"
+  exit 0
+fi
+
+# Grade mode: make sure the lab is fresh, then hand off to the grader.
+lab_is_up || lab_up >/dev/null
+lab_reset >/dev/null
+python3 "$ROOT/bin/_grade.py" "$module" "$exercise" answer

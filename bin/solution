@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Reveal the reference answer for an exercise and run it so you can watch it work.
+#
+#   bin/solution <m> <e>
+#
+# Needs root (namespaces + sniffing); re-execs under sudo automatically.
+source "$(dirname "$(readlink -f "$0")")/_common.sh"
+ensure_root "$@"
+
+module="${1:-}"; exercise="${2:-}"
+[ -z "$exercise" ] && { echo "usage: bin/solution <module> <exercise>" >&2; exit 2; }
+
+exdir=$(ls -d "$ROOT/modules/$(printf '%02d' "$module")"-*/exercises/"$(printf '%02d' "$exercise")"-* 2>/dev/null | head -1)
+[ -z "$exdir" ] && die "no exercise $module.$exercise"
+
+info "reference solution for $module.$exercise:"
+for f in "$exdir"/solution.* "$exdir"/attack.py; do
+  [ -f "$f" ] || continue
+  echo; dim "----- $(basename "$f") -----"
+  cat "$f"
+done
+echo
+
+info "running it against a fresh lab…"
+lab_is_up || lab_up >/dev/null
+lab_reset >/dev/null
+python3 "$ROOT/bin/_grade.py" "$module" "$exercise" solution

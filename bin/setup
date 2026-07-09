@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# One-time setup. Installs the few tools the labs need, checks your kernel can do
+# network namespaces, and runs a quick self-test. Safe to re-run.
+#
+# Installs (Arch): tcpdump, python-scapy, bind (for `dig`). Needs root for pacman
+# and for the namespace self-test; re-execs under sudo automatically.
+source "$(dirname "$(readlink -f "$0")")/_common.sh"
+ensure_root "$@"
+
+info "checking tools…"
+need_pkg=()
+command -v tcpdump >/dev/null 2>&1 || need_pkg+=(tcpdump)
+command -v dig     >/dev/null 2>&1 || need_pkg+=(bind)
+python3 -c 'import scapy' 2>/dev/null || need_pkg+=(python-scapy)
+
+if [ "${#need_pkg[@]}" -gt 0 ]; then
+  if ! command -v pacman >/dev/null 2>&1; then
+    die "please install these yourself (no pacman found): ${need_pkg[*]}"
+  fi
+  info "installing: ${need_pkg[*]}"
+  pacman -S --needed --noconfirm "${need_pkg[@]}" || die "package install failed"
+fi
+ok "tools present: tcpdump, dig, scapy"
+
+info "checking kernel network-namespace support…"
+if ! ip netns add _cyber_probe 2>/dev/null; then
+  die "this kernel/user can't create network namespaces"
+fi
+ip netns del _cyber_probe 2>/dev/null
+ok "network namespaces work"
+
+info "self-test: bringing the lab up and pinging the server…"
+lab_up
+if nsx "$LAB_NS_VICTIM" ping -c1 -W1 "$SERVER_IP" >/dev/null 2>&1; then
+  ok "victim can reach the server — the lab works"
+else
+  bad "victim could NOT ping the server; check $STATE/lab.log"
+fi
+lab_down >/dev/null
+
+echo
+ok "setup complete. Start with:  cat README.md   then   bin/lab up"

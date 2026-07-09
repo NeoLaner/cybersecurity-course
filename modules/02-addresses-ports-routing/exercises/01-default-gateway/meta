@@ -1,0 +1,6 @@
+title: Find your default gateway
+mode: craft
+runin: attacker
+expect: $LAB_GATEWAY
+timeout: 10
+hint: `ip route show default` prints "default via <IP> dev eth0" — the gateway is the 3rd field.

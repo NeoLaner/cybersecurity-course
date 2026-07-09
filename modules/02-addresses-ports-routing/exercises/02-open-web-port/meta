@@ -1,0 +1,6 @@
+title: Is the bank's web port open?
+mode: recon
+runin: attacker
+expect: $HTTP_PORT
+timeout: 15
+hint: Loop the candidate ports; socket.create_connection succeeds on an open port and raises OSError on a closed one.

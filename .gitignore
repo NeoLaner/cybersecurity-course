@@ -1,0 +1,7 @@
+# Runtime lab state: fresh secret, self-signed cert, pids, logs — regenerated on
+# every `bin/lab up`. Never commit these.
+lab/state/
+
+# Python bytecode from importing the server config during grading.
+__pycache__/
+*.pyc

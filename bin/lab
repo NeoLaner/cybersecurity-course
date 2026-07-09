@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Bring the practice network up or down.
+#
+#   bin/lab up       build the bridge + victim/server namespaces, start services
+#   bin/lab down     tear everything down (leaves no stray namespaces)
+#   bin/lab reset    fresh secret + restart services, keep the topology
+#   bin/lab status   show what's running
+#
+# Needs root (network namespaces); re-execs under sudo automatically.
+source "$(dirname "$(readlink -f "$0")")/_common.sh"
+ensure_root "$@"
+
+case "${1:-}" in
+  up)     lab_up ;;
+  down)   lab_down && ok "lab is down" ;;
+  reset)  lab_reset && ok "lab reset (fresh secret)" ;;
+  status) lab_status ;;
+  *)      echo "usage: bin/lab {up|down|reset|status}" >&2; exit 2 ;;
+esac

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Restore the lab to a pristine state (fresh secret, services restarted).
+# The auto-checker already resets before every grade, so you rarely need this —
+# reach for it after an experiment leaves the lab in a weird state.
+source "$(dirname "$(readlink -f "$0")")/_common.sh"
+ensure_root "$@"
+lab_reset && ok "lab reset (fresh secret)"
