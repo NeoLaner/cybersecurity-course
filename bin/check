@@ -1,16 +1,48 @@
 #!/usr/bin/env bash
-# Grade your work.
+# Grade your work — and see where you are.
 #
-#   bin/check <m> <e>   grade exercise e of module m (resets the lab first)
-#   bin/check <m>       list the exercises in module m
+#   bin/check            course map: every exercise, ✓ done / ○ to do, what's next
+#   bin/check <m>        list module m's exercises (with your progress)
+#   bin/check <m> <e>    grade exercise e of module m (resets the lab first)
 #
-# Needs root (namespaces + sniffing); re-execs under sudo automatically.
+# Grading needs root (namespaces + sniffing) and re-execs under sudo; just
+# looking at the map or a listing does not.
 source "$(dirname "$(readlink -f "$0")")/_common.sh"
-ensure_root "$@"
 
 module="${1:-}"
 exercise="${2:-}"
-[ -z "$module" ] && { echo "usage: bin/check <module> [exercise]" >&2; exit 2; }
+
+# ✓ if this exercise has ever passed (_grade.py drops a marker on PASS), else ○.
+# Args are the zero-padded dir prefixes (01, 02) — same shape _grade.py writes.
+glyph() { if [ -f "$STATE/progress/$1-$2" ]; then printf '%s✓%s' "$C_OK" "$C_R"; else printf '%s○%s' "$C_DIM" "$C_R"; fi; }
+title_of() { grep -E '^title:' "$1/meta" 2>/dev/null | cut -d: -f2- | sed 's/^ *//'; }
+
+# Map mode: bin/check — the whole course at a glance, and the next thing to do.
+if [ -z "$module" ]; then
+  info "Course map — ✓ done · ○ to do"
+  next="" planned=0
+  for mdir in "$ROOT"/modules/*/; do
+    exs=("$mdir"exercises/*/)
+    if [ ! -d "${exs[0]}" ]; then planned=$((planned + 1)); continue; fi   # scaffolded, no exercises yet
+    printf '\n%s%s%s\n' "$C_B" "$(basename "$mdir")" "$C_R"
+    mnum=$(basename "$mdir" | cut -d- -f1)
+    for ex in "${exs[@]}"; do
+      enum=$(basename "$ex" | cut -d- -f1)
+      title=$(title_of "$ex")
+      if [ ! -f "$STATE/progress/$mnum-$enum" ] && [ -z "$next" ]; then
+        next="$((10#$mnum)) $((10#$enum))"
+        printf '  %s  %d.%d  %s  %s← next%s\n' "$(glyph "$mnum" "$enum")" "$((10#$mnum))" "$((10#$enum))" "${title:-$(basename "$ex")}" "$C_B" "$C_R"
+      else
+        printf '  %s  %d.%d  %s\n' "$(glyph "$mnum" "$enum")" "$((10#$mnum))" "$((10#$enum))" "${title:-$(basename "$ex")}"
+      fi
+    done
+  done
+  echo
+  if [ -n "$next" ]; then dim "next up:  bin/check $next    (stuck? bin/solution $next)"
+  else ok "every written exercise is done — nice work."; fi
+  [ "$planned" -gt 0 ] && dim "$planned more module(s) planned — see CURRICULUM.md for the roadmap."
+  exit 0
+fi
 
 # List mode: bin/check <m>
 if [ -z "$exercise" ]; then
@@ -19,15 +51,16 @@ if [ -z "$exercise" ]; then
   info "$(basename "$mdir")"
   for ex in "$mdir"/exercises/*/; do
     n=$(basename "$ex" | cut -d- -f1)
-    title=$(grep -E '^title:' "$ex/meta" 2>/dev/null | cut -d: -f2- | sed 's/^ *//')
-    printf '  %s  %s\n' "$n" "${title:-$(basename "$ex")}"
+    title=$(title_of "$ex")
+    printf '  %s  %s  %s\n' "$(glyph "$(printf '%02d' "$module")" "$n")" "$n" "${title:-$(basename "$ex")}"
   done
   echo
   dim "grade one with:  bin/check $module <exercise>"
   exit 0
 fi
 
-# Grade mode: make sure the lab is fresh, then hand off to the grader.
+# Grade mode: needs root. Make sure the lab is fresh, then hand off to the grader.
+ensure_root "$@"
 lab_is_up || lab_up >/dev/null
 lab_reset >/dev/null
 python3 "$ROOT/bin/_grade.py" "$module" "$exercise" answer

@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(os.environ["ROOT"])
+STATE = Path(os.environ.get("STATE", ROOT / "lab" / "state"))
 SECRET_FILE = os.environ["SECRET_FILE"]
 _TTY = sys.stdout.isatty()
 GRN, RED, DIM, BLD, RST = (
@@ -68,6 +69,36 @@ def resolve(module: int, exercise: int) -> tuple[Path, Path]:
     if not exs:
         sys.exit(f"no exercise #{exercise} in {Path(mods[0]).name}")
     return Path(mods[0]), Path(exs[0])
+
+
+# --------------------------------------------------------------------- progress
+def course_order() -> list[tuple[int, int, Path]]:
+    """Every exercise across the course, in the order a learner walks them."""
+    out = []
+    for mod in sorted(glob.glob(str(ROOT / "modules" / "*"))):
+        for ex in sorted(glob.glob(str(Path(mod) / "exercises" / "*"))):
+            out.append((int(Path(mod).name.split("-")[0]),
+                        int(Path(ex).name.split("-")[0]), Path(ex)))
+    return out
+
+
+def mark_passed(module: int, exercise: int) -> None:
+    d = STATE / "progress"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{module:02d}-{exercise:02d}").write_text("")  # bin/check reads these
+
+
+def point_to_next(module: int, exercise: int) -> None:
+    order = course_order()
+    for i, (m, e, _) in enumerate(order):
+        if m == module and e == exercise:
+            if i + 1 < len(order):
+                nm, ne, ndir = order[i + 1]
+                title = parse_meta(ndir / "meta").get("title", ndir.name)
+                print(f"{DIM}  → next: bin/check {nm} {ne} — {title}{RST}")
+            else:
+                print(f"{GRN}  ★ that was the last written exercise — you're all caught up.{RST}")
+            return
 
 
 # ------------------------------------------------------------------- run a script
@@ -209,7 +240,11 @@ def main() -> int:
     _, exdir = resolve(module, exercise)
     meta = parse_meta(exdir / "meta")
     print(f"{BLD}exercise {module}.{exercise} — {meta.get('title', exdir.name)}{RST}")
-    return grade(exdir, meta, which)
+    rc = grade(exdir, meta, which)
+    if rc == 0 and which == "answer":   # solutions don't count as your own progress
+        mark_passed(module, exercise)
+        point_to_next(module, exercise)
+    return rc
 
 
 if __name__ == "__main__":
